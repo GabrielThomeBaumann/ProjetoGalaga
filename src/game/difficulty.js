@@ -27,7 +27,7 @@ export const SECOND_SPEED_STAGE = 7;
 export const DIFFICULTIES = {
   easy: {
     id: 'easy',
-    label: 'Fácil',
+    label: 'Facil',
     description: 'O jogo padrão.',
     speedTiers: [],
     entryShooters: null,
@@ -39,7 +39,7 @@ export const DIFFICULTIES = {
   },
   medium: {
     id: 'medium',
-    label: 'Médio',
+    label: 'Medio',
     description: 'Inimigos mais rápidos e atiradores na entrada.',
     speedTiers: [
       [FIRST_POST_CHALLENGE_STAGE, 1.18],
@@ -54,7 +54,7 @@ export const DIFFICULTIES = {
   },
   hard: {
     id: 'hard',
-    label: 'Difícil',
+    label: 'Dificil',
     description: 'Ainda mais rápido, sem limite de transformações.',
     speedTiers: [
       [FIRST_POST_CHALLENGE_STAGE, 1.3],
