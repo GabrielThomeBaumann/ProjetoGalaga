@@ -57,12 +57,19 @@ const BASE_NAMES = [
   'enemy-bee',
   'enemy-butterfly',
   'enemy-boss',
+  'enemy-scorpion',
   'player-bullet',
   'enemy-bullet',
 ];
 
 // Sprites que o jogo funciona sem (têm desenho vetorial de reserva): não avisam se faltarem.
-const OPTIONAL_BASE = new Set(['enemy-bee', 'enemy-butterfly', 'enemy-boss']);
+const OPTIONAL_BASE = new Set([
+  'enemy-bee',
+  'enemy-butterfly',
+  'enemy-boss',
+  'enemy-scorpion',
+]);
+
 
 if (typeof Image !== 'undefined') {
   for (const name of BASE_NAMES) {
