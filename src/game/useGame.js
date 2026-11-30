@@ -11,6 +11,7 @@ const EVENT_SOUNDS = {
   enemyKill: 'enemy-kill',
   death: 'death',
   shoot: 'shoot',
+  dualLost: 'enemy-kill', // a 2ª nave explodiu
 };
 
 // Toca os sons dos eventos do frame e esvazia a fila.
@@ -39,14 +40,16 @@ function keyToAction(code) {
   }
 }
 
-export function useGame({ onHudChange }) {
+export function useGame({ onHudChange, difficulty = 'easy' }) {
   const canvasRef = useRef(null);
   const stateRef = useRef(null);
   const inputRef = useRef(createInput());
   const lastHudRef = useRef(null);
+  // A dificuldade vale para a partida inteira (inclusive ao reiniciar).
+  const difficultyRef = useRef(difficulty);
 
   if (stateRef.current === null) {
-    stateRef.current = createInitialState();
+    stateRef.current = createInitialState(1, difficultyRef.current);
   }
 
   const onHudChangeRef = useRef(onHudChange);
@@ -74,11 +77,16 @@ export function useGame({ onHudChange }) {
   }, []);
 
   const restart = useCallback(() => {
-    stateRef.current = createInitialState(1);
+    stateRef.current = createInitialState(1, difficultyRef.current);
     inputRef.current = createInput();
     lastHudRef.current = null; // Força atualização
     pushHudIfChanged();
   }, [pushHudIfChanged]);
+
+  // Entrada vinda dos controles de toque (mesmo input do teclado).
+  const setInput = useCallback((action, value) => {
+    inputRef.current[action] = value;
+  }, []);
 
   const togglePause = useCallback(() => {
     const state = stateRef.current;
@@ -157,5 +165,5 @@ export function useGame({ onHudChange }) {
     };
   }, [pushHudIfChanged]);
 
-  return { canvasRef, restart, togglePause };
+  return { canvasRef, restart, togglePause, setInput };
 }

@@ -152,7 +152,7 @@ const ENTRY_CURVES = {
 /* ----------------------------- Curvas de Challenging Stage ----------------------------- */
 // Terminam FORA da tela: no Challenging Stage ninguém entra em formação.
 
-const CHALLENGE_CURVES = {
+const RAW_CHALLENGE_CURVES = {
   // Zigue-zague em cascata (entra pelo topo, sai pela direita embaixo).
   ZIGZAG: chain(
     [30, -20],
@@ -191,6 +191,24 @@ const CHALLENGE_CURVES = {
     [150, 90, 96, 98, -130, 230],
   ),
 };
+
+// Os Challenging Stages não podem descer até a nave do jogador (y ≈ 261 no espaço virtual):
+// tudo abaixo de CHALLENGE_SOFT_Y é comprimido para terminar em CHALLENGE_MAX_Y (≈ y 205).
+const CHALLENGE_SOFT_Y = 120;
+const CHALLENGE_MAX_Y = 205;
+const CHALLENGE_RAW_MAX_Y = 280;
+const limitY = (y) =>
+  y <= CHALLENGE_SOFT_Y
+    ? y
+    : CHALLENGE_SOFT_Y +
+      ((y - CHALLENGE_SOFT_Y) * (CHALLENGE_MAX_Y - CHALLENGE_SOFT_Y)) /
+        (CHALLENGE_RAW_MAX_Y - CHALLENGE_SOFT_Y);
+const CHALLENGE_CURVES = Object.fromEntries(
+  Object.entries(RAW_CHALLENGE_CURVES).map(([name, segs]) => [
+    name,
+    segs.map((seg) => seg.map(([x, y]) => [x, limitY(y)])),
+  ]),
+);
 
 const pathCache = new Map();
 

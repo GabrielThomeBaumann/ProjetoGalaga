@@ -7,7 +7,7 @@
  */
 
 /**
- * @typedef {Rect & { lives: number, lastShotAt: number, dual: boolean }} Player
+ * @typedef {Rect & { lives: number, lastShotAt: number, dual: boolean, invulnerableMs: number, hidden: boolean }} Player
  * dual: nave dupla (resgate do Boss) — duas naves lado a lado, dois tiros
  */
 
@@ -24,7 +24,7 @@
 /**
  * @typedef {Rect & {
  *   active: boolean,
- *   type: 'bee' | 'butterfly' | 'boss',
+ *   type: 'bee' | 'butterfly' | 'boss' | 'scorpion',
  *   hp: number,
  *   state: EnemyState,
  *   wave: number,
@@ -92,7 +92,7 @@ export function createInput() {
  * @returns {Player}
  */
 export function createPlayer({ x, y, width, height, lives }) {
-  return { x, y, width, height, lives, lastShotAt: -Infinity, dual: false };
+  return { x, y, width, height, lives, lastShotAt: -Infinity, dual: false, invulnerableMs: 0, hidden: false };
 }
 
 /**
@@ -123,6 +123,15 @@ export function createEnemy({ x, y, width, height, type = 'bee', hp = 1 }) {
     diveKind: null,
     captive: false,
     escortOf: null,
+    canTransform: false, // abelha sorteada para virar 3 escorpiões durante o mergulho
+    transformed: false,
+    group: 0, // escorpiões do mesmo grupo (transformação) compartilham o id
+    groupLead: false,
+    capturing: false, // Boss levando a nave do jogador (subida em andamento)
+    cornerAI: false, // Boss capturador em modo "ocupar o canto oposto" (Difícil)
+    beamShotMs: 0,
+    entryShooter: false, // atira uma vez durante a coreografia de entrada (Médio/Difícil)
+    entryShot: false,
   };
 }
 

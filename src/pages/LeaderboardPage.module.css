@@ -1,7 +1,7 @@
 .head,
 .row {
   display: grid;
-  grid-template-columns: 44px minmax(0, 1fr) 110px;
+  grid-template-columns: 36px minmax(0, 1fr) 80px;
   align-items: center;
   gap: 12px;
 }
@@ -23,7 +23,7 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
-  max-height: 55vh;
+  max-height: 50vh;
   overflow-y: auto;
 }
 
@@ -101,6 +101,48 @@
 
 .stateError {
   color: var(--danger);
+}
+
+/* ---------- 3 rankings lado a lado: Fácil | Médio | Difícil ---------- */
+.columns {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
+  align-items: start;
+  margin-bottom: 16px;
+}
+
+.column {
+  min-width: 0;
+}
+
+.columnTitle {
+  margin: 0 0 14px;
+  padding-bottom: 8px;
+  border-bottom: 2px solid var(--border);
+  text-align: center;
+  font-size: 13px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.columnTitle[data-difficulty='easy'] {
+  color: #66bb6a;
+}
+
+.columnTitle[data-difficulty='medium'] {
+  color: #ffb300;
+}
+
+.columnTitle[data-difficulty='hard'] {
+  color: #ff3d1f;
+}
+
+/* Em telas estreitas as colunas empilham (mantendo a ordem Fácil, Médio, Difícil). */
+@media (max-width: 860px) {
+  .columns {
+    grid-template-columns: 1fr;
+  }
 }
 
 @media (max-width: 480px) {

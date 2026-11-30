@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import GameCanvas from '../components/GameCanvas';
 import HUD from '../components/HUD';
 import StarfieldBackground from '../components/StarfieldBackground';
@@ -7,6 +7,7 @@ import TouchControls from '../components/TouchControls';
 import { useAuth } from '../contexts/AuthContext';
 import { usePendingScore } from '../contexts/PendingScoreContext';
 import { PLAYER_LIVES } from '../game/constants';
+import { getDifficulty } from '../game/difficulty';
 import { getHighScore } from '../game/highScore';
 import { formatTime } from '../game/scoring';
 import { useGame } from '../game/useGame';
@@ -30,8 +31,14 @@ const INITIAL_HUD = {
 //   pending = partida sem sessão; a pontuação está em memória (contexto).
 const INITIAL_SAVE = { status: 'idle', best: null };
 
+// Tempo (ms) em que o menu de fim de jogo ignora cliques/teclas.
+const END_SCREEN_LOCK_MS = 1500;
+
 export default function GamePage() {
   const navigate = useNavigate();
+  // Dificuldade escolhida no menu (?difficulty=easy|medium|hard); inválida => Fácil.
+  const [searchParams] = useSearchParams();
+  const difficulty = getDifficulty(searchParams.get('difficulty'));
   const { user, loading: authLoading } = useAuth();
   const { setPendingScore } = usePendingScore();
 
@@ -45,6 +52,13 @@ export default function GamePage() {
   // Estado para navegação por teclado nos menus
   const [selectedIndex, setSelectedIndex] = useState(0);
 
+  // Proteção contra reinício acidental na tela de fim de jogo:
+  //  - locked: nos primeiros instantes os botões/teclas ficam travados (quem estava
+  //    atirando com Espaço/Enter não reinicia sem querer);
+  //  - confirmRestart: se a pontuação ainda não foi registrada, reiniciar pede confirmação.
+  const [locked, setLocked] = useState(false);
+  const [confirmRestart, setConfirmRestart] = useState(false);
+
   // Garante que o fim de cada partida seja tratado uma única vez.
   const endHandledRef = useRef(false);
 
@@ -54,13 +68,13 @@ export default function GamePage() {
 
   useEffect(() => {
     let cancelled = false;
-    getHighScore().then((value) => {
+    getHighScore(difficulty.id).then((value) => {
       if (!cancelled) setStoredHighScore(value);
     });
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [difficulty.id]);
 
   const handleHudChange = useCallback((snapshot) => {
     setHud(snapshot);
@@ -72,6 +86,7 @@ export default function GamePage() {
 
   const { canvasRef, restart, togglePause, setInput } = useGame({
     onHudChange: handleHudChange,
+    difficulty: difficulty.id,
   });
 
   useEffect(() => {
@@ -84,19 +99,31 @@ export default function GamePage() {
     }
   }, [hud.stage, hud.status]);
 
+  // Ao entrar na tela de vitória/derrota: trava as ações por um instante e limpa a confirmação.
+  useEffect(() => {
+    setConfirmRestart(false);
+    if (hud.status !== 'won' && hud.status !== 'lost') {
+      setLocked(false);
+      return undefined;
+    }
+    setLocked(true);
+    const timer = setTimeout(() => setLocked(false), END_SCREEN_LOCK_MS);
+    return () => clearTimeout(timer);
+  }, [hud.status]);
+
   // Envia a pontuação ao Supabase (exige sessão). O RPC só atualiza o recorde
   // se a nova pontuação for maior e devolve a linha atual do jogador.
   const saveScore = useCallback(async (score) => {
     setSave({ status: 'saving', best: null });
     try {
-      const row = await submitScore(score);
+      const row = await submitScore(score, difficulty.id);
       setSave({ status: 'saved', best: row.best_score });
       setStoredHighScore((prev) => Math.max(prev, row.best_score));
     } catch (err) {
       console.error('[ranking] falha ao salvar a pontuação', err);
       setSave({ status: 'error', best: null });
     }
-  }, []);
+  }, [difficulty.id]);
 
   // Fim de partida: com sessão, grava no ranking; sem sessão, guarda a
   // pontuação em memória (PendingScoreContext) e oferece login/cadastro.
@@ -121,10 +148,10 @@ export default function GamePage() {
       saveScore(hud.finalScore);
     } else {
       // Mantém a maior pontuação pendente (em memória, sem localStorage).
-      setPendingScore((prev) => Math.max(prev ?? 0, hud.finalScore));
+      setPendingScore(hud.finalScore, difficulty.id);
       setSave({ status: 'pending', best: null });
     }
-  }, [hud.status, hud.finalScore, user, authLoading, saveScore, setPendingScore]);
+  }, [hud.status, hud.finalScore, user, authLoading, saveScore, setPendingScore, difficulty.id]);
 
   // Ações do menu dependendo do status
   let menuActions = [];
@@ -134,28 +161,44 @@ export default function GamePage() {
       { label: 'Voltar ao Menu', action: () => navigate('/') },
     ];
   } else if (hud.status === 'won' || hud.status === 'lost') {
-    menuActions = [{ label: 'Reiniciar', action: restart }];
+    // Pontuação ainda não registrada no ranking (sem conta, salvando ou com erro)?
+    const scoreAtRisk =
+      hud.finalScore > 0 && ['pending', 'saving', 'error'].includes(save.status);
 
-    if (save.status === 'pending') {
-      menuActions.push(
-        { label: 'Entrar', action: () => navigate('/login') },
-        { label: 'Criar conta', action: () => navigate('/register') },
-      );
-    }
-    if (save.status === 'saved') {
-      menuActions.push({
-        label: 'Ver Ranking',
-        action: () => navigate('/leaderboard'),
-      });
-    }
-    if (save.status === 'error') {
-      menuActions.push({
-        label: 'Tentar de novo',
-        action: () => saveScore(hud.finalScore),
-      });
-    }
+    if (confirmRestart) {
+      // Confirmação: a opção segura vem primeiro.
+      menuActions = [
+        { label: 'Cancelar', action: () => setConfirmRestart(false) },
+        { label: 'Reiniciar mesmo assim', action: restart },
+      ];
+    } else {
+      // O que protege a pontuação vem primeiro; "Reiniciar" nunca é o item padrão
+      // quando há algo a registrar.
+      if (save.status === 'pending') {
+        menuActions.push(
+          { label: 'Entrar', action: () => navigate('/login') },
+          { label: 'Criar conta', action: () => navigate('/register') },
+        );
+      }
+      if (save.status === 'saved') {
+        menuActions.push({
+          label: 'Ver Ranking',
+          action: () => navigate('/leaderboard'),
+        });
+      }
+      if (save.status === 'error') {
+        menuActions.push({
+          label: 'Tentar de novo',
+          action: () => saveScore(hud.finalScore),
+        });
+      }
 
-    menuActions.push({ label: 'Voltar ao Menu', action: () => navigate('/') });
+      menuActions.push({
+        label: 'Reiniciar',
+        action: scoreAtRisk ? () => setConfirmRestart(true) : restart,
+      });
+      menuActions.push({ label: 'Voltar ao Menu', action: () => navigate('/') });
+    }
   }
 
   // Escuta as teclas para navegar no menu
@@ -172,13 +215,14 @@ export default function GamePage() {
         });
       } else if (e.code === 'Space' || e.code === 'Enter') {
         e.preventDefault();
+        if (locked || e.repeat) return; // evita ativar sem querer (tecla ainda pressionada)
         menuActions[selectedIndex]?.action();
       }
     };
 
     window.addEventListener('keydown', handleMenuKeys);
     return () => window.removeEventListener('keydown', handleMenuKeys);
-  }, [menuActions, selectedIndex]);
+  }, [menuActions, selectedIndex, locked]);
 
   // Mensagem sobre o envio ao ranking (classes já existem em GamePage.module.css).
   let saveMessage = null;
@@ -239,7 +283,13 @@ export default function GamePage() {
           </p>
         )}
 
-        {saveMessage && (
+        {confirmRestart && (
+          <p className={`${styles.saveMessage} ${styles.error}`} role="alert">
+            Sua pontuação ainda não foi registrada no ranking. Reiniciar mesmo assim?
+          </p>
+        )}
+
+        {saveMessage && !confirmRestart && (
           <p className={`${styles.saveMessage} ${saveClass}`} role="status">
             {saveMessage}
           </p>
@@ -252,6 +302,8 @@ export default function GamePage() {
               type="button"
               className={styles.item}
               data-selected={index === selectedIndex}
+              data-locked={locked}
+              disabled={locked}
               onClick={item.action}
               onMouseEnter={() => setSelectedIndex(index)}
             >
@@ -298,7 +350,7 @@ export default function GamePage() {
       <TouchControls onInput={setInput} onPause={togglePause} />
 
       <p className={styles.help}>
-        ← → / A D: mover · Espaço: atirar · ESC: Pausar
+        {difficulty.label} · ← → / A D: mover · Espaço: atirar · ESC: Pausar
       </p>
     </section>
   );

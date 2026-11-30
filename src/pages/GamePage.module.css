@@ -208,3 +208,8 @@
     display: none;
   }
 }
+/* Fim de jogo: botões travados por um instante (evita reinício acidental). */
+.item[data-locked='true'] {
+  opacity: 0.4;
+  cursor: not-allowed;
+}

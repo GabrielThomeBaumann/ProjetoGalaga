@@ -89,7 +89,24 @@ export const ENEMY_TYPES = {
     hitColor: '#7e57c2', // cor depois do primeiro tiro
     fireMarks: [0.4],
   },
+  // Escorpião: surge quando uma abelha amarela se transforma em pleno mergulho
+  // (3 escorpiões em fila indiana). Não existe na formação.
+  scorpion: {
+    hp: 1,
+    scoreFormation: 160,
+    scoreDive: 160,
+    diveSpeed: 300,
+    color: '#ab47bc',
+    accent: '#ffd54f',
+    fireMarks: [0.5], // só o líder atira (os seguidores pulam a marca)
+  },
 };
+
+// Transformação das abelhas amarelas em 3 escorpiões (fila indiana).
+export const TRANSFORM_CHANCE = 0.35; // chance de uma abelha ser "transformadora" ao mergulhar
+export const TRANSFORM_AT_PROGRESS = 0.3; // fração do mergulho em que ela se transforma
+export const SCORPION_COUNT = 3;
+export const SCORPION_LAG_PX = 46; // distância (no caminho) entre um escorpião e o seguinte
 
 // Entrada e formação
 export const ENTRY_SPEED = 400; // px/s no caminho de entrada
@@ -122,9 +139,22 @@ export const BEAM_DURATION_MS = 2400;
 export const BEAM_TOP_HALF_WIDTH = 16;
 export const BEAM_BOTTOM_HALF_WIDTH = 74;
 export const RESCUE_SCORE = 1000;
+// Captura: a nave é levada até o Boss (animação), o jogador fica fora de combate e só
+// "renasce" quando todos os inimigos voltam à formação.
+export const CAPTURE_LIFT_S = 1.4; // duração da subida da nave até o Boss
+export const CAPTURE_WAIT_MIN_S = 2.0; // espera mínima antes de renascer
+export const CAPTURE_WAIT_MAX_S = 8; // limite da espera (mesmo com inimigos no ar)
+export const CAPTURE_RESPAWN_GRACE_MS = 1500; // imunidade ao renascer (nave piscando)
+// IA do Boss capturador (Difícil, jogador com nave dupla): ocupa o lado oposto da tela.
+export const CORNER_MARGIN = 110; // distância da borda (não cola no canto)
+export const CORNER_DRIFT_SPEED = 70; // px/s: reposiciona-se se o jogador trocar de lado
+export const CORNER_BEAM_SHOT_MS = 950; // intervalo entre tiros mirados enquanto o feixe está aberto
 
 // Nave dupla (upgrade ao resgatar a nave capturada): duas naves lado a lado,
-// cada uma com seu tiro. Acertar a dupla desfaz o upgrade (não custa vida).
+// cada uma com seu tiro. A 2ª nave é uma "vida extra": ao ser atingido, a 2ª nave explode
+// e o jogador volta à nave única, sem perder nenhuma vida.
+export const DUAL_INVULNERABLE_MS = 1200; // imunidade curta depois de perder a 2ª nave
+export const DUAL_EXPLOSION_S = 0.6; // duração da explosão da 2ª nave
 export const DUAL_GAP = 4; // px entre as duas naves
 export const DUAL_WIDTH = PLAYER_WIDTH * 2 + DUAL_GAP;
 export const DUAL_HITBOX_WIDTH = PLAYER_HITBOX_WIDTH * 2 + DUAL_GAP;

@@ -13,12 +13,12 @@ import { submitScore } from '../services/scoreService';
 export function useAfterAuth() {
   const navigate = useNavigate();
   const location = useLocation();
-  const { pendingScore, setPendingScore } = usePendingScore();
+  const { pendingScore, pendingDifficulty, setPendingScore } = usePendingScore();
   const from = location.state?.from ?? '/';
 
   return async function afterAuth() {
     if (pendingScore !== null) {
-      await submitScore(pendingScore);
+      await submitScore(pendingScore, pendingDifficulty ?? 'easy');
       setPendingScore(null);
       navigate('/leaderboard', { replace: true });
       return;
