@@ -1,0 +1,46 @@
+.box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  max-width: 90%;
+  padding: 8px 14px;
+  border: 2px solid var(--accent);
+  text-align: center;
+}
+
+.title {
+  font-size: 10px;
+  line-height: 1.6;
+  color: var(--accent);
+}
+
+.name {
+  font-size: 11px;
+  line-height: 1.6;
+  color: var(--fg);
+}
+
+.more {
+  font-size: 9px;
+  color: var(--muted);
+}
+
+@media (max-width: 600px) {
+  .box {
+    gap: 3px;
+    padding: 5px 8px;
+  }
+
+  .title {
+    font-size: 7px;
+  }
+
+  .name {
+    font-size: 8px;
+  }
+
+  .more {
+    font-size: 7px;
+  }
+}

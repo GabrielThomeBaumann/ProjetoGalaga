@@ -15,12 +15,16 @@ const EVENT_SOUNDS = {
 };
 
 // Toca os sons dos eventos do frame e esvazia a fila.
+// Devolve quantos inimigos foram abatidos neste frame (para as conquistas).
 function flushEvents(state) {
+  let kills = 0;
   for (const event of state.events) {
+    if (event === 'enemyKill') kills += 1;
     const sound = EVENT_SOUNDS[event];
     if (sound) playSound(sound);
   }
   state.events.length = 0;
+  return kills;
 }
 
 function keyToAction(code) {
@@ -45,6 +49,8 @@ export function useGame({ onHudChange, difficulty = 'easy' }) {
   const stateRef = useRef(null);
   const inputRef = useRef(createInput());
   const lastHudRef = useRef(null);
+  // Inimigos abatidos na partida atual (vai no snapshot do HUD).
+  const killsRef = useRef(0);
   // A dificuldade vale para a partida inteira (inclusive ao reiniciar).
   const difficultyRef = useRef(difficulty);
 
@@ -58,7 +64,7 @@ export function useGame({ onHudChange, difficulty = 'easy' }) {
   }, [onHudChange]);
 
   const pushHudIfChanged = useCallback(() => {
-    const next = toHudSnapshot(stateRef.current);
+    const next = { ...toHudSnapshot(stateRef.current), kills: killsRef.current };
     const prev = lastHudRef.current;
     if (
       !prev ||
@@ -79,6 +85,7 @@ export function useGame({ onHudChange, difficulty = 'easy' }) {
   const restart = useCallback(() => {
     stateRef.current = createInitialState(1, difficultyRef.current);
     inputRef.current = createInput();
+    killsRef.current = 0;
     lastHudRef.current = null; // Força atualização
     pushHudIfChanged();
   }, [pushHudIfChanged]);
@@ -148,7 +155,7 @@ export function useGame({ onHudChange, difficulty = 'easy' }) {
       const state = stateRef.current;
       update(state, inputRef.current, dtMs, now);
       render(ctx, state);
-      flushEvents(state);
+      killsRef.current += flushEvents(state);
       pushHudIfChanged();
 
       rafId = requestAnimationFrame(frame);

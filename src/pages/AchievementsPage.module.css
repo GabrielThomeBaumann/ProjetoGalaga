@@ -1,4 +1,97 @@
-.page {
+.grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 14px;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border: 2px solid var(--border);
+  opacity: 0.75;
+}
+
+.card[data-unlocked='true'] {
+  border-color: var(--accent);
+  opacity: 1;
+}
+
+.cardHead {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+/* Quadradinho pixel: cheio quando a conquista foi desbloqueada */
+.badge {
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--muted);
+  flex-shrink: 0;
+}
+
+.card[data-unlocked='true'] .badge {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.name {
+  margin: 0;
+  font-size: 11px;
+  font-weight: normal;
+  line-height: 1.6;
+  color: var(--muted);
+}
+
+.card[data-unlocked='true'] .name {
+  color: var(--accent);
+}
+
+.description {
+  margin: 0;
+  font-size: 9px;
+  line-height: 1.9;
+  color: var(--fg);
+}
+
+.status {
+  margin: 0;
+  margin-top: auto;
+  font-size: 8px;
+  line-height: 1.8;
+  color: var(--muted);
+}
+
+.progress {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: auto;
+}
+
+.bar {
+  height: 10px;
+  border: 2px solid var(--border);
+}
+
+.fill {
+  height: 100%;
+  background: var(--accent);
+}
+
+.state {
+  margin: 0;
+  font-size: 10px;
+  line-height: 1.9;
   text-align: center;
-  padding-top: 40px;
+  color: var(--muted);
+}
+
+.stateError {
+  color: var(--danger);
 }

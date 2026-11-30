@@ -1,16 +1,19 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
+import AchievementUnlocked from '../components/AchievementUnlocked';
 import GameCanvas from '../components/GameCanvas';
 import HUD from '../components/HUD';
 import StarfieldBackground from '../components/StarfieldBackground';
 import TouchControls from '../components/TouchControls';
 import { useAuth } from '../contexts/AuthContext';
 import { usePendingScore } from '../contexts/PendingScoreContext';
+import { buildRun } from '../game/achievements';
 import { PLAYER_LIVES } from '../game/constants';
 import { getDifficulty } from '../game/difficulty';
 import { getHighScore } from '../game/highScore';
 import { formatTime } from '../game/scoring';
 import { useGame } from '../game/useGame';
+import { recordGame } from '../services/achievementService';
 import { submitScore } from '../services/scoreService';
 import styles from './GamePage.module.css';
 
@@ -21,6 +24,7 @@ const INITIAL_HUD = {
   stage: 1,
   isChallengeStage: false,
   elapsedMs: 0,
+  kills: 0,
   timeBonus: 0,
   lifeBonus: 0,
   finalScore: 0,
@@ -40,11 +44,14 @@ export default function GamePage() {
   const [searchParams] = useSearchParams();
   const difficulty = getDifficulty(searchParams.get('difficulty'));
   const { user, loading: authLoading } = useAuth();
-  const { setPendingScore } = usePendingScore();
+  const { setPendingScore, addPendingRun } = usePendingScore();
 
   const [hud, setHud] = useState(INITIAL_HUD);
   const [showMessage, setShowMessage] = useState(true);
   const [save, setSave] = useState(INITIAL_SAVE);
+
+  // Conquistas desbloqueadas na partida que acabou de terminar (ids).
+  const [unlocked, setUnlocked] = useState([]);
 
   // Recorde global vindo do Supabase (0 enquanto carrega ou se falhar).
   const [storedHighScore, setStoredHighScore] = useState(0);
@@ -125,8 +132,20 @@ export default function GamePage() {
     }
   }, [difficulty.id]);
 
-  // Fim de partida: com sessão, grava no ranking; sem sessão, guarda a
-  // pontuação em memória (PendingScoreContext) e oferece login/cadastro.
+  // Soma a partida às estatísticas da conta e mostra as conquistas novas.
+  // Falha aqui não atrapalha o ranking: só registra o erro no console.
+  const recordRun = useCallback(async (run) => {
+    try {
+      const ids = await recordGame(run);
+      setUnlocked(ids);
+    } catch (err) {
+      console.error('[conquistas] falha ao registrar a partida', err);
+    }
+  }, []);
+
+  // Fim de partida: com sessão, grava no ranking e nas conquistas; sem sessão,
+  // guarda pontuação e estatísticas em memória (PendingScoreContext) e oferece
+  // login/cadastro.
   useEffect(() => {
     const ended = hud.status === 'lost' || hud.status === 'won';
 
@@ -135,6 +154,7 @@ export default function GamePage() {
       if (hud.status === 'playing') {
         endHandledRef.current = false;
         setSave(INITIAL_SAVE);
+        setUnlocked([]);
       }
       return;
     }
@@ -142,7 +162,19 @@ export default function GamePage() {
     if (authLoading || endHandledRef.current) return;
     endHandledRef.current = true;
 
-    if (hud.finalScore <= 0) return; // nada a registrar
+    // Conquistas: contam qualquer partida terminada (mesmo com 0 pontos).
+    setUnlocked([]);
+    const run = buildRun(
+      { status: hud.status, kills: hud.kills, lives: hud.lives },
+      difficulty.id,
+    );
+    if (user) {
+      recordRun(run);
+    } else {
+      addPendingRun(run);
+    }
+
+    if (hud.finalScore <= 0) return; // nada a registrar no ranking
 
     if (user) {
       saveScore(hud.finalScore);
@@ -151,7 +183,19 @@ export default function GamePage() {
       setPendingScore(hud.finalScore, difficulty.id);
       setSave({ status: 'pending', best: null });
     }
-  }, [hud.status, hud.finalScore, user, authLoading, saveScore, setPendingScore, difficulty.id]);
+  }, [
+    hud.status,
+    hud.finalScore,
+    hud.kills,
+    hud.lives,
+    user,
+    authLoading,
+    saveScore,
+    recordRun,
+    addPendingRun,
+    setPendingScore,
+    difficulty.id,
+  ]);
 
   // Ações do menu dependendo do status
   let menuActions = [];
@@ -190,6 +234,12 @@ export default function GamePage() {
         menuActions.push({
           label: 'Tentar de novo',
           action: () => saveScore(hud.finalScore),
+        });
+      }
+      if (unlocked.length > 0) {
+        menuActions.push({
+          label: 'Ver Conquistas',
+          action: () => navigate('/achievements'),
         });
       }
 
@@ -294,6 +344,8 @@ export default function GamePage() {
             {saveMessage}
           </p>
         )}
+
+        {!confirmRestart && <AchievementUnlocked ids={unlocked} />}
 
         <nav className={styles.menu} aria-label="Menu do jogo">
           {menuActions.map((item, index) => (
